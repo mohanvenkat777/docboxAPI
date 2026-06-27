@@ -7,7 +7,7 @@ router.get('/CheckLogin', async (req, res) => {
   const { user, pass } = req.query;
   try {
     const userResult = await db.query(
-      'SELECT * FROM user_lists WHERE "UserLogin" = $1 AND "UserPassword" = $2 LIMIT 1',
+      'SELECT * FROM user_lists WHERE LOWER("UserLogin") = LOWER($1) AND "UserPassword" = $2 LIMIT 1',
       [user, pass]
     );
 
