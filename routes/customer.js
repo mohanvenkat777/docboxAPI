@@ -25,8 +25,9 @@ function paginate(req) {
 // GET /api/Customer/GetCustomer              -> all (paginated)
 // GET /api/Customer/GetCustomer?cId=         -> by numeric Id (single)
 // GET /api/Customer/GetCustomer?customerId=  -> by CustomerID string (single)
+// GET /api/Customer/GetCustomer?search=      -> search name/ref/phone (paginated)
 router.get('/GetCustomer', async (req, res) => {
-  const { cId, customerId } = req.query;
+  const { cId, customerId, search } = req.query;
   try {
     if (cId) {
       const result = await db.query('SELECT * FROM customers WHERE "Id" = $1 LIMIT 1', [parseInt(cId)]);
@@ -37,6 +38,14 @@ router.get('/GetCustomer', async (req, res) => {
       return res.json({ Status: true, ErrorMessage: '', Response: result.rows[0] || null });
     }
     const { pageSize, offset } = paginate(req);
+    if (search && search.trim()) {
+      const term = `%${search.trim()}%`;
+      const [data, count] = await Promise.all([
+        db.query('SELECT * FROM customers WHERE "CustomerName" ILIKE $1 OR "CustomerRef" ILIKE $1 OR "CustomerPone" ILIKE $1 ORDER BY "Id" DESC LIMIT $2 OFFSET $3', [term, pageSize, offset]),
+        db.query('SELECT COUNT(*) AS cnt FROM customers WHERE "CustomerName" ILIKE $1 OR "CustomerRef" ILIKE $1 OR "CustomerPone" ILIKE $1', [term]),
+      ]);
+      return res.json({ Status: true, ErrorMessage: '', Response: data.rows, Total: parseInt(count.rows[0].cnt) });
+    }
     const [data, count] = await Promise.all([
       db.query('SELECT * FROM customers ORDER BY "Id" DESC LIMIT $1 OFFSET $2', [pageSize, offset]),
       db.query('SELECT COUNT(*) AS cnt FROM customers'),
@@ -47,11 +56,19 @@ router.get('/GetCustomer', async (req, res) => {
   }
 });
 
-// GET /api/Customer/getUserBasedCustomer?userId=&page=&pageSize=
+// GET /api/Customer/getUserBasedCustomer?userId=&page=&pageSize=&search=
 router.get('/getUserBasedCustomer', async (req, res) => {
-  const { userId } = req.query;
+  const { userId, search } = req.query;
   const { pageSize, offset } = paginate(req);
   try {
+    if (search && search.trim()) {
+      const term = `%${search.trim()}%`;
+      const [data, count] = await Promise.all([
+        db.query('SELECT * FROM customers WHERE "UserID" = $1 AND ("CustomerName" ILIKE $2 OR "CustomerRef" ILIKE $2 OR "CustomerPone" ILIKE $2) ORDER BY "Id" DESC LIMIT $3 OFFSET $4', [userId, term, pageSize, offset]),
+        db.query('SELECT COUNT(*) AS cnt FROM customers WHERE "UserID" = $1 AND ("CustomerName" ILIKE $2 OR "CustomerRef" ILIKE $2 OR "CustomerPone" ILIKE $2)', [userId, term]),
+      ]);
+      return res.json({ Status: true, ErrorMessage: '', Response: data.rows, Total: parseInt(count.rows[0].cnt) });
+    }
     const [data, count] = await Promise.all([
       db.query('SELECT * FROM customers WHERE "UserID" = $1 ORDER BY "Id" DESC LIMIT $2 OFFSET $3', [userId, pageSize, offset]),
       db.query('SELECT COUNT(*) AS cnt FROM customers WHERE "UserID" = $1', [userId]),
@@ -62,11 +79,19 @@ router.get('/getUserBasedCustomer', async (req, res) => {
   }
 });
 
-// GET /api/Customer/getAdminBasedCustomer?companyId=&page=&pageSize=
+// GET /api/Customer/getAdminBasedCustomer?companyId=&page=&pageSize=&search=
 router.get('/getAdminBasedCustomer', async (req, res) => {
-  const { companyId } = req.query;
+  const { companyId, search } = req.query;
   const { pageSize, offset } = paginate(req);
   try {
+    if (search && search.trim()) {
+      const term = `%${search.trim()}%`;
+      const [data, count] = await Promise.all([
+        db.query('SELECT * FROM customers WHERE "CompanyId" = $1 AND ("CustomerName" ILIKE $2 OR "CustomerRef" ILIKE $2 OR "CustomerPone" ILIKE $2) ORDER BY "Id" DESC LIMIT $3 OFFSET $4', [companyId, term, pageSize, offset]),
+        db.query('SELECT COUNT(*) AS cnt FROM customers WHERE "CompanyId" = $1 AND ("CustomerName" ILIKE $2 OR "CustomerRef" ILIKE $2 OR "CustomerPone" ILIKE $2)', [companyId, term]),
+      ]);
+      return res.json({ Status: true, ErrorMessage: '', Response: data.rows, Total: parseInt(count.rows[0].cnt) });
+    }
     const [data, count] = await Promise.all([
       db.query('SELECT * FROM customers WHERE "CompanyId" = $1 ORDER BY "Id" DESC LIMIT $2 OFFSET $3', [companyId, pageSize, offset]),
       db.query('SELECT COUNT(*) AS cnt FROM customers WHERE "CompanyId" = $1', [companyId]),
