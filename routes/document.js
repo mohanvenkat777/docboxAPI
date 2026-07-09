@@ -7,7 +7,13 @@ function generateRandomId() {
   return Math.floor(Math.random() * 9000000000000000000 + 1000000000000000000).toString();
 }
 
-function uploadToS3(base64String, key) {
+const CONTENT_TYPES = {
+  '.pdf': 'application/pdf',
+  '.jpg': 'image/jpeg',
+  '.png': 'image/png',
+};
+
+function uploadToS3(base64String, key, fileExtension) {
   const s3 = new AWS.S3({
     accessKeyId:     process.env.AWS_ACCESS_KEY,
     secretAccessKey: process.env.AWS_SECRET_KEY,
@@ -15,10 +21,11 @@ function uploadToS3(base64String, key) {
   });
   const buffer = Buffer.from(base64String, 'base64');
   return s3.putObject({
-    Bucket: process.env.AWS_BUCKET,
-    Key:    key,
-    Body:   buffer,
-    ACL:    'public-read',
+    Bucket:      process.env.AWS_BUCKET,
+    Key:         key,
+    Body:        buffer,
+    ACL:         'public-read',
+    ContentType: CONTENT_TYPES[fileExtension] || 'application/octet-stream',
   }).promise();
 }
 
@@ -46,7 +53,7 @@ router.post('/CreateDocument', async (req, res) => {
     const expath = `Documents/${body.companyName}/${body.YearMonth}/${body.customerName}-${doc.CustomerID}/`;
     const s3Key = expath + documentName;
 
-    await uploadToS3(body.Base64String, s3Key);
+    await uploadToS3(body.Base64String, s3Key, doc.DocumentType);
 
     await db.query(
       `INSERT INTO document_details
@@ -85,7 +92,7 @@ router.post('/UpdateDocument', async (req, res) => {
     const documentName = docName + randID + doc.DocumentType;
     const s3Key = filePath + documentName;
 
-    await uploadToS3(body.Base64String, s3Key);
+    await uploadToS3(body.Base64String, s3Key, doc.DocumentType);
 
     await db.query(
       `UPDATE document_details SET "UploadedBy"=$1,"DocumentPath"=$2,"DocumentType"=$3,"UploadedOn"=$4 WHERE "Id"=$5`,
